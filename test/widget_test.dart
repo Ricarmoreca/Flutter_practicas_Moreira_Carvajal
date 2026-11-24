@@ -1,48 +1,40 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:taskflow/main.dart';
+import 'package:provider/provider.dart';
+import 'package:taskflow/app/taskflow_app.dart';
+import 'package:taskflow/features/tasks/data/local_task_repository.dart';
+import 'package:taskflow/features/tasks/presentation/tasks_view_model.dart';
 
 void main() {
-  testWidgets('updates pending tasks and disables completion at zero', (
+  testWidgets('shows tasks and updates completion status', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const TaskFlowApp());
+    final viewModel = TasksViewModel(LocalTaskRepository());
+    await viewModel.loadTasks();
 
-    final addButton = find.widgetWithText(ElevatedButton, 'Agregar tarea');
-    final completeButton = find.widgetWithText(
-      OutlinedButton,
-      'Completar una tarea',
+    await tester.pumpWidget(
+      ChangeNotifierProvider<TasksViewModel>.value(
+        value: viewModel,
+        child: const TaskFlowApp(),
+      ),
     );
 
-    expect(find.text('Tareas pendientes: 3'), findsOneWidget);
-    expect(find.text('Aún tienes tareas por organizar.'), findsOneWidget);
-    expect(tester.widget<ElevatedButton>(addButton).onPressed, isNotNull);
-    expect(tester.widget<OutlinedButton>(completeButton).onPressed, isNotNull);
+    expect(find.text('Yogurt de durazno'), findsOneWidget);
+    expect(find.text('Comida de gato'), findsOneWidget);
+    expect(find.text('Papel higienico'), findsOneWidget);
 
-    await tester.tap(addButton);
-    await tester.tap(addButton);
-    await tester.pump();
-    expect(find.text('Tareas pendientes: 5'), findsOneWidget);
+    await tester.tap(find.text('Yogurt de durazno'));
+    await tester.pumpAndSettle();
 
-    for (var i = 0; i < 5; i++) {
-      await tester.tap(completeButton);
-      await tester.pump();
-    }
+    expect(find.text('Estado: agotado'), findsOneWidget);
 
-    expect(find.text('Tareas pendientes: 0'), findsOneWidget);
+    await tester.tap(find.text('Marcar como en stock'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Estado: en stock'), findsOneWidget);
+    expect(find.text('Marcar como agotado'), findsOneWidget);
     expect(
-      find.text('¡Excelente! No tienes tareas pendientes.'),
+      find.text('Producto actualizado: ahora está en stock.'),
       findsOneWidget,
     );
-    expect(tester.widget<ElevatedButton>(addButton).onPressed, isNotNull);
-    expect(tester.widget<OutlinedButton>(completeButton).onPressed, isNull);
-
-    await tester.tap(addButton);
-    await tester.pump();
-
-    expect(find.text('Tareas pendientes: 1'), findsOneWidget);
-    expect(find.text('Aún tienes tareas por organizar.'), findsOneWidget);
-    expect(tester.widget<OutlinedButton>(completeButton).onPressed, isNotNull);
   });
 }

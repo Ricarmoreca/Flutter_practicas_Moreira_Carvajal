@@ -77,3 +77,61 @@ Cada objeto recibido incluye los campos `userId`, `id`, `title` y `completed`.
 Marcar una tarea como completada o pendiente solo actualiza el estado en
 memoria dentro de TaskFlow; el cambio no se envía a la API ni queda guardado al
 recargar.
+
+## Cómo provocar los estados de la interfaz
+
+### Carga
+
+Al iniciar la aplicación se ejecuta `loadTasks()` y se muestran un indicador
+circular y el texto "Cargando el inventario...".
+
+- Para verlo de nuevo, pulsa el botón de actualización de la barra superior.
+- También se puede activar al usar el gesto de deslizar hacia abajo sobre la
+  lista.
+- Mientras dura la carga, el botón de actualización permanece deshabilitado y
+  no se pueden iniciar nuevas cargas simultáneamente.
+
+### Éxito
+
+Cuando la petición remota responde correctamente, la lista conserva los
+productos recibidos de JSONPlaceholder.
+
+- Abre un producto desde la lista.
+- Pulsa "Marcar como en stock" o "Marcar como agotado".
+- Aparece un mensaje `SnackBar` con el texto "Producto actualizado: ahora está
+  en stock." o "Producto actualizado: ahora está agotado.".
+- El estado cambia inmediatamente en la lista y en el detalle; la modificación
+  permanece solo en memoria y se pierde al volver a cargar desde la API.
+
+### Vacío
+
+El estado vacío se muestra si `getTasks()` finaliza con una lista sin
+productos y no existe ningún mensaje de error.
+
+- En la configuración actual de la API no es habitual que ocurra, porque
+  JSONPlaceholder devuelve productos para `userId = 1`.
+- Para probarlo, sustituye temporalmente `RemoteTaskRepository` por un
+  repositorio que devuelva `List.empty()` o modifica el resultado de prueba
+  en `TasksViewModel.loadTasks()`.
+- La pantalla mostrará "No hay productos disponibles" junto al botón
+  "Actualizar inventario".
+
+### Error
+
+El estado de error se activa cuando `TaskApiService.getTasks()` lanza una
+excepción.
+
+- Desactiva temporalmente la conexión a internet o deshabilita el acceso a
+  `jsonplaceholder.typicode.com` y inicia o actualiza la aplicación.
+- También puede interceptarse la petición con la herramienta de red del
+  navegador o usar un valor de red que provoque un fallo.
+- La pantalla muestra "No se pudo cargar el inventario", una descripción del
+  problema y el botón "Reintentar".
+- El botón ejecuta de nuevo `loadTasks()` y vuelve a consultar la API.
+
+### Detalle inexistente
+
+- Si se abre una ruta `/task/:id` cuyo identificador no existe en la lista
+  cargada, el detalle muestra "No se encontró este producto en el inventario.".
+- Esto evita mostrar una pantalla en blanco y conserva la posibilidad de volver
+  a la lista mediante la navegación superior.
