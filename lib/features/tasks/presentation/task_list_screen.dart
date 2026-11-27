@@ -30,20 +30,23 @@ class TaskListScreen extends StatelessWidget {
         onPressed: () async {
           final draft = await context.push<TaskDraft>('/new');
           if (!context.mounted || draft == null) return;
-          final dateText = draft.optionalDate == null
-              ? 'sin fecha'
-              : 'fecha ${draft.optionalDate!.day.toString().padLeft(2, '0')}/'
-                    '${draft.optionalDate!.month.toString().padLeft(2, '0')}/'
-                    '${draft.optionalDate!.year}';
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Producto "${draft.title}" válido: prioridad ${draft.priority}, '
-                '$dateText.',
-              ),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          try {
+            await context.read<TasksViewModel>().createTask(
+              draft.title,
+              draft.description,
+              draft.priority,
+            );
+            if (context.mounted) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text('Tarea creada')));
+            }
+          } catch (_) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('No se pudo crear la tarea')),
+              );
+            }
+          }
         },
         icon: const Icon(Icons.add),
         label: const Text('Nueva tarea'),

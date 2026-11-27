@@ -61,11 +61,10 @@ la API de tareas conectada actualmente.
 
 TaskFlow consulta tareas de JSONPlaceholder mediante una petición `GET` a:
 
-`https://jsonplaceholder.typicode.com/todos?userId=2`
+`https://jsonplaceholder.typicode.com/todos?userId=1`
 
 El parámetro de consulta `userId` filtra las tareas del usuario. TaskFlow usa
-el valor `2` en `TaskApiService`; al comprobar la URL, la API devolvió 20
-tareas, con IDs del 21 al 40.
+el valor `1` en `TaskApiService`.
 
 Cada objeto recibido incluye los campos `userId`, `id`, `title` y `completed`.
 `Task.fromJson` asigna esos campos al modelo (`completed` se convierte en
@@ -74,9 +73,41 @@ Cada objeto recibido incluye los campos `userId`, `id`, `title` y `completed`.
 - `description`: `Sin descripción (API)`
 - `priority`: `Sin prioridad (API)`
 
-Marcar una tarea como completada o pendiente solo actualiza el estado en
-memoria dentro de TaskFlow; el cambio no se envía a la API ni queda guardado al
-recargar.
+### Escrituras y flujo CRUD
+
+TaskFlow implementa las operaciones remotas sobre `/todos`:
+
+- Crear: `POST /todos` envía un mapa JSON con título, descripción, prioridad,
+  estado inicial y `userId`.
+- Editar: `PATCH /todos/:id` envía los campos de la tarea, incluido el título
+  actualizado.
+- Eliminar: `DELETE /todos/:id` se ejecuta únicamente después de confirmar el
+  diálogo.
+
+JSONPlaceholder simula las escrituras: responde a POST, PATCH y DELETE, pero no
+las persiste en el servidor. La aplicación refleja la respuesta en la lista
+durante la sesión; al volver a cargar, GET devuelve los datos originales del
+servidor. Por tanto, las tareas creadas pueden desaparecer, las editadas pueden
+recuperar su título anterior y las eliminadas pueden volver a aparecer.
+
+Las operaciones solo actualizan el estado local después de que la petición
+remota termine correctamente. Si falla, la pantalla muestra un `SnackBar` y
+mantiene la lista sin aplicar ese cambio.
+
+### Evidencia de crear, editar y eliminar
+
+Toma las capturas manualmente con la herramienta Recortes de Windows
+(`Win` + `Shift` + `S`) mientras ejecutas la aplicación:
+
+1. **Crear:** captura la lista antes; abre "Nueva tarea", completa y guarda;
+   captura la lista después junto al mensaje "Tarea creada".
+2. **Editar:** captura el detalle con el título original; edítalo y guarda;
+   captura el título actualizado y el `SnackBar` de éxito.
+3. **Eliminar:** captura el detalle antes; pulsa "Eliminar tarea" y captura el
+   diálogo de confirmación; confirma y captura la lista después, sin esa tarea.
+
+Las capturas muestran el resultado durante esa sesión; al recargar, JSONPlaceholder
+puede devolver el conjunto de datos original porque sus escrituras son simuladas.
 
 ## Cómo provocar los estados de la interfaz
 
