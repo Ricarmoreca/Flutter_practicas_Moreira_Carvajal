@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/task_failure.dart';
 import '../domain/task.dart';
 import 'tasks_view_model.dart';
 
@@ -10,62 +11,106 @@ class TaskDetailScreen extends StatelessWidget {
 
   final int? taskId;
 
-  Future<String?> _requestTitle(BuildContext context, String currentTitle) {
+  Future<void> _editTitle(BuildContext context, Task task) async {
     final formKey = GlobalKey<FormState>();
-    var nuevoTitulo = currentTitle;
-    return showDialog<String>(
+    var nuevoTitulo = task.title;
+    String? errorMessage;
+    final updated = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Editar título'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            initialValue: currentTitle,
-            autofocus: true,
-            decoration: const InputDecoration(labelText: 'Título'),
-            validator: (value) {
-              final title = value?.trim() ?? '';
-              if (title.isEmpty) return 'Escribe un título.';
-              if (title.length < 3) return 'Usa al menos 3 caracteres.';
-              return null;
-            },
-            onSaved: (value) => nuevoTitulo = value!.trim(),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Editar título'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Form(
+                key: formKey,
+                child: TextFormField(
+                  initialValue: task.title,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: 'Título'),
+                  validator: (value) {
+                    final title = value?.trim() ?? '';
+                    if (title.isEmpty) return 'Escribe un título.';
+                    if (title.length < 3) return 'Usa al menos 3 caracteres.';
+                    return null;
+                  },
+                  onSaved: (value) => nuevoTitulo = value!.trim(),
+                ),
+              ),
+              if (errorMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    errorMessage!,
+                    style: TextStyle(
+                      color: Theme.of(dialogContext).colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
           ),
+          actions: [
+            Consumer<TasksViewModel>(
+              builder: (context, viewModel, _) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton(
+                    onPressed: viewModel.isSaving
+                        ? null
+                        : () => Navigator.pop(dialogContext),
+                    child: const Text('Cancelar'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: viewModel.isSaving
+                        ? null
+                        : () async {
+                            if (!(formKey.currentState?.validate() ?? false)) {
+                              return;
+                            }
+                            formKey.currentState!.save();
+                            try {
+                              await viewModel.updateTask(
+                                task.copyWith(title: nuevoTitulo),
+                              );
+                              if (dialogContext.mounted) {
+                                Navigator.pop(dialogContext, true);
+                              }
+                            } on TaskFailure catch (failure) {
+                              if (!dialogContext.mounted) return;
+                              setDialogState(() {
+                                errorMessage = failure.message;
+                              });
+                            } catch (error) {
+                              debugPrint(
+                                'Error inesperado al editar la tarea: $error',
+                              );
+                              if (!dialogContext.mounted) return;
+                              setDialogState(() {
+                                errorMessage =
+                                    'No se pudo actualizar el título.';
+                              });
+                            }
+                          },
+                    child: viewModel.isSaving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Guardar'),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (!(formKey.currentState?.validate() ?? false)) return;
-              formKey.currentState!.save();
-              Navigator.pop(dialogContext, nuevoTitulo);
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
       ),
     );
-  }
-
-  Future<void> _editTitle(BuildContext context, Task task) async {
-    final nuevoTitulo = await _requestTitle(context, task.title);
-    if (nuevoTitulo == null || !context.mounted) return;
-
-    try {
-      await context.read<TasksViewModel>().updateTask(
-        task.copyWith(title: nuevoTitulo),
-      );
-      if (!context.mounted) return;
+    if (updated == true && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Título actualizado correctamente.')),
-      );
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo actualizar el título.')),
       );
     }
   }
@@ -81,9 +126,13 @@ class TaskDetailScreen extends StatelessWidget {
             onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Cancelar'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Eliminar'),
+          Consumer<TasksViewModel>(
+            builder: (context, viewModel, _) => FilledButton(
+              onPressed: viewModel.isSaving
+                  ? null
+                  : () => Navigator.pop(dialogContext, true),
+              child: const Text('Eliminar'),
+            ),
           ),
         ],
       ),
@@ -92,7 +141,13 @@ class TaskDetailScreen extends StatelessWidget {
     try {
       await context.read<TasksViewModel>().deleteTask(task.id);
       if (context.mounted) context.pop();
-    } catch (_) {
+    } on TaskFailure catch (failure) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(failure.message)));
+      }
+    } catch (error) {
+      debugPrint('Error inesperado al eliminar la tarea: $error');
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('No se pudo eliminar la tarea')),
@@ -139,7 +194,9 @@ class TaskDetailScreen extends StatelessWidget {
                 Text('Usuario: ${task.userId}'),
                 const SizedBox(height: 24),
                 ElevatedButton(
-                  onPressed: () => _editTitle(context, task),
+                  onPressed: viewModel.isSaving
+                      ? null
+                      : () => _editTitle(context, task),
                   child: const Text('Editar título'),
                 ),
                 const SizedBox(height: 8),
@@ -160,7 +217,9 @@ class TaskDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 TextButton.icon(
-                  onPressed: () => _deleteTask(context, task),
+                  onPressed: viewModel.isSaving
+                      ? null
+                      : () => _deleteTask(context, task),
                   icon: const Icon(Icons.delete_outline),
                   label: const Text('Eliminar tarea'),
                   style: TextButton.styleFrom(
