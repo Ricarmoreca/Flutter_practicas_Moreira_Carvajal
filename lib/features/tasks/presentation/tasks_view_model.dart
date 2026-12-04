@@ -11,11 +11,37 @@ class TasksViewModel extends ChangeNotifier {
   List<Task> _tasks = [];
   bool isLoading = false;
   bool isSaving = false;
+  bool onlyPending = false;
   String? errorMessage;
   String? successMessage;
+  String query = '';
 
   List<Task> get tasks => List.unmodifiable(_tasks);
   bool get isEmpty => !isLoading && errorMessage == null && _tasks.isEmpty;
+
+  List<Task> get visibleTasks => tasks.where((task) {
+    final matchesText = task.title.toLowerCase().contains(
+      query.trim().toLowerCase(),
+    );
+    final matchesState = !onlyPending || !task.isCompleted;
+    return matchesText && matchesState;
+  }).toList();
+
+  void setQuery(String value) {
+    query = value;
+    notifyListeners();
+  }
+
+  void setOnlyPending(bool value) {
+    onlyPending = value;
+    notifyListeners();
+  }
+
+  void clearFilters() {
+    query = '';
+    onlyPending = false;
+    notifyListeners();
+  }
 
   Future<void> loadTasks() async {
     if (isLoading) return;
