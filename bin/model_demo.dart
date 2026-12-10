@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 class Task {
   const Task({
@@ -43,7 +44,7 @@ void main() {
 
   final json = jsonDecode(response) as Map<String, dynamic>;
   final task = Task.fromJson(json);
-  print('Tarea ${task.id}: ${task.title}');
-  print('Prioridad: ${task.priority}');
-  print('Pendiente: ${!task.isCompleted}');
+  stdout.writeln('Tarea ${task.id}: ${task.title}');
+  stdout.writeln('Prioridad: ${task.priority}');
+  stdout.writeln('Pendiente: ${!task.isCompleted}');
 }

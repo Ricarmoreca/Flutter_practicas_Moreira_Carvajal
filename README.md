@@ -1,25 +1,96 @@
-# taskflow
+# Documentación de TaskFlow
 
-A new Flutter project.
+## TaskFlow
 
-## Getting Started
+Problema: organizar inventario de productos para no haber margen de error.
+Usuario objetivo: empleado de supermercado que verifica productos.
 
-This project is a starting point for a Flutter application.
+## Recursos de Flutter
 
-A few resources to get you started if this is your first Flutter project:
+TaskFlow está desarrollado con Flutter. Estos recursos oficiales son útiles
+para ampliar o mantener el proyecto:
 
 - [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
 - [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
 - [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+La [documentación de Flutter](https://docs.flutter.dev/) incluye tutoriales,
+guías de desarrollo móvil y referencia de la API.
 
-## Alcance de TaskFlow
+## Requisitos
 
-Problema: Necesito organizar inventario de productos para no haber margen de error.
-Usuario objetivo: Empleado de supermercado que verifica productos.
+- Flutter SDK con Dart compatible con la restricción `^3.13.7` de
+  `pubspec.yaml`. El proyecto se verificó con Flutter 3.47.8 y Dart 3.13.7.
+- Android SDK configurado para Flutter.
+- Emulador Android iniciado o teléfono conectado con depuración USB.
+- Java 17 para la configuración Gradle del proyecto Android.
+
+## Instalación
+
+Desde la raíz del proyecto:
+
+```shell
+flutter pub get
+flutter run
+```
+
+Si hay más de un dispositivo disponible, consulta `flutter devices` y elige
+uno con `flutter run -d <device-id>`.
+
+Para compilar e instalar un APK de depuración:
+
+```shell
+flutter build apk --debug
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+El APK se genera en `build/app/outputs/flutter-apk/app-debug.apk`.
+
+## Arquitectura
+
+El flujo principal es:
+
+`View → ViewModel → Repository → TaskApiService → API`
+
+- **View:** `lib/features/tasks/presentation/task_list_screen.dart` muestra la
+  lista; `lib/features/tasks/presentation/task_detail_screen.dart` muestra el
+  producto seleccionado y `lib/features/tasks/presentation/task_form_screen.dart`
+  crea tareas. Los controles de búsqueda están en
+  `lib/features/tasks/presentation/task_search_controls.dart`.
+- **ViewModel:** `lib/features/tasks/presentation/tasks_view_model.dart`
+  administra carga, errores, filtros y operaciones CRUD.
+- **Contrato Repository:** `lib/features/tasks/data/task_repository.dart`.
+- **Implementación remota:** `lib/features/tasks/data/remote_task_repository.dart`
+  coordina el estado en memoria y traduce errores de red.
+- **Servicio HTTP:** `lib/features/tasks/data/task_api_service.dart` usa Dio
+  para construir peticiones y convertir las respuestas.
+- **Modelo:** `lib/features/tasks/domain/task.dart`.
+- **Inicio y navegación:** `lib/main.dart` conecta el repositorio y el
+  ViewModel; `lib/app/taskflow_app.dart` configura las rutas `/`, `/task/:id`,
+  `/new` y `/settings`.
+- **Preferencias:** `lib/core/user_preferences.dart` y
+  `lib/core/settings_screen.dart` guardan y muestran el nombre local.
+
+## API y limitaciones
+
+La API base es `https://jsonplaceholder.typicode.com`. La lista se obtiene con
+`GET /todos?userId=1`; el identificador de usuario está configurado en
+`TaskApiService`. Las escrituras usan `POST /todos`, `PATCH /todos/:id` y
+`DELETE /todos/:id`. El detalle se busca por id en la lista ya cargada; la app
+no solicita `GET /todos/:id`.
+
+El JSON de lectura contiene `userId`, `id`, `title` y `completed`. El modelo
+convierte `completed` en `isCompleted`; `description` y `priority` no vienen en
+la respuesta y reciben valores por defecto. Las escrituras envían `title`,
+`description`, `priority`, `completed` y `userId`.
+
+JSONPlaceholder simula las respuestas de escritura, pero no persiste POST,
+PATCH ni DELETE. La app muestra los cambios en memoria durante la sesión; una
+nueva carga puede restaurar la lista original. El cambio de estado en detalle
+también es local y no se envía al servidor. Para persistencia real hace falta
+conectar un backend que almacene esos cambios.
+
+## Historias y alcance
 
 ### Historias de usuario y criterios de aceptación
 1. Como empleado, quiero listar los productos que hay dentro de la aplicación.
@@ -28,8 +99,8 @@ Usuario objetivo: Empleado de supermercado que verifica productos.
    Criterio: al tocar una tarjeta aparece el detalle del producto elegido.
 3. Como empleado, quiero agregar más productos para registrar mercadería nueva.
    Criterio: el formulario guarda un producto válido y la lista lo muestra.
-4. Como empleado, quiero editar un producto para corregir sus datos.
-   Criterio: los cambios guardados aparecen en lista y detalle.
+4. Como empleado, quiero editar el título de un producto para corregir sus datos.
+   Criterio: el título guardado aparece en lista y detalle.
 5. Como empleado, quiero eliminar un producto que no volverá a restock para limpiar la lista.
    Criterio: después de confirmar, el producto desaparece de la lista.
 
@@ -40,7 +111,7 @@ userId (entero que identifica al usuario de prueba).
 
 ### Pantallas previstas
 Lista: tarjetas de tareas y acción para crear.
-Detalle: información completa y futuras acciones de editar o eliminar.
+Detalle: información completa y acciones para editar el título o eliminar.
 Formulario: campos de título, descripción y prioridad.
 
 ### Requisitos no funcionales
@@ -57,7 +128,7 @@ DELETE /products/:id   eliminar producto
 Estas rutas describen el contrato pendiente para productos; no corresponden a
 la API de tareas conectada actualmente.
 
-## API de tareas
+## API de tareas: detalles de implementación
 
 TaskFlow consulta tareas de JSONPlaceholder mediante una petición `GET` a:
 
@@ -89,10 +160,26 @@ las persiste en el servidor. La aplicación refleja la respuesta en la lista
 durante la sesión; al volver a cargar, GET devuelve los datos originales del
 servidor. Por tanto, las tareas creadas pueden desaparecer, las editadas pueden
 recuperar su título anterior y las eliminadas pueden volver a aparecer.
+Un mensaje de éxito confirma únicamente que JSONPlaceholder aceptó la petición;
+no significa que el cambio haya quedado guardado permanentemente.
 
 Las operaciones solo actualizan el estado local después de que la petición
 remota termine correctamente. Si falla, la pantalla muestra un `SnackBar` y
 mantiene la lista sin aplicar ese cambio.
+
+## Capturas
+
+Ejecuta la app con `flutter run` y captura las pantallas con Recortes de
+Windows (`Win` + `Shift` + `S`):
+
+- **Lista:** inventario cargado con títulos, prioridad y estado visibles.
+- **Detalle:** abre una tarjeta y captura el título, descripción, prioridad y
+  estado del producto elegido.
+- **Formulario:** pulsa "Nueva tarea" y captura los campos de título,
+  descripción y prioridad; para mostrar el resultado, guarda una tarea válida.
+- **Manejo de errores:** desactiva temporalmente la conexión, actualiza la
+  lista y captura el mensaje de fallo y el botón "Reintentar". Restablece la
+  conexión y captura la lista recuperada.
 
 ### Evidencia de crear, editar y eliminar
 
@@ -166,3 +253,29 @@ excepción.
   cargada, el detalle muestra "No se encontró este producto en el inventario.".
 - Esto evita mostrar una pantalla en blanco y conserva la posibilidad de volver
   a la lista mediante la navegación superior.
+
+## Pruebas
+
+Desde la raíz del proyecto, ejecuta:
+
+```shell
+flutter analyze
+flutter test
+```
+
+Ambos comandos finalizaron correctamente en la verificación del proyecto.
+
+## Checklist de revisión
+
+- [x] Inicio: la app crea el repositorio remoto y consulta la API; el GET
+  configurado respondió con 20 tareas durante la verificación.
+- [x] Lista y detalle: se conserva el identificador de la tarea seleccionada.
+- [x] Crear, editar y eliminar: la interfaz confirma éxito y muestra errores;
+  los flujos principales tienen pruebas automatizadas.
+- [x] Reintentar: una carga fallida se recupera al repetir la consulta.
+- [x] Búsqueda y filtros: la búsqueda por título y el filtro de pendientes se
+  pueden combinar y limpiar.
+- [x] Preferencias: el nombre se lee y guarda con `SharedPreferencesAsync`.
+- [x] `flutter analyze` y `flutter test` terminan sin errores.
+- [ ] Persistencia permanente de los cambios CRUD: pendiente hasta conectar un
+  backend que guarde las escrituras; JSONPlaceholder no lo hace.

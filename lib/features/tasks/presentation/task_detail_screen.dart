@@ -140,7 +140,12 @@ class TaskDetailScreen extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
     try {
       await context.read<TasksViewModel>().deleteTask(task.id);
-      if (context.mounted) context.pop();
+      if (!context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      context.pop();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Tarea eliminada correctamente.')),
+      );
     } on TaskFailure catch (failure) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)

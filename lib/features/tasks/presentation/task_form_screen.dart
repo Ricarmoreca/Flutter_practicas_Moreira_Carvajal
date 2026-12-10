@@ -16,7 +16,6 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   final _title = TextEditingController();
   final _description = TextEditingController();
   String _priority = 'Media';
-  DateTime? _optionalDate;
 
   @override
   void dispose() {
@@ -45,29 +44,6 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
         const SnackBar(content: Text('No se pudo crear la tarea')),
       );
     }
-  }
-
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final selected = await showDatePicker(
-      context: context,
-      initialDate: _optionalDate ?? now,
-      firstDate: DateTime(now.year - 1),
-      lastDate: DateTime(now.year + 5),
-      helpText: 'Selecciona una fecha opcional',
-      cancelText: 'Cancelar',
-      confirmText: 'Aceptar',
-    );
-
-    if (selected != null) {
-      setState(() => _optionalDate = selected);
-    }
-  }
-
-  String _formatDate(DateTime date) {
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    return '$day/$month/${date.year}';
   }
 
   @override
@@ -131,22 +107,6 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
               onChanged: (value) =>
                   setState(() => _priority = value ?? 'Media'),
             ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: _pickDate,
-              icon: const Icon(Icons.calendar_month_outlined),
-              label: Text(
-                _optionalDate == null
-                    ? 'Agregar fecha opcional'
-                    : 'Fecha: ${_formatDate(_optionalDate!)}',
-              ),
-            ),
-            if (_optionalDate != null)
-              TextButton.icon(
-                onPressed: () => setState(() => _optionalDate = null),
-                icon: const Icon(Icons.clear),
-                label: const Text('Quitar fecha'),
-              ),
             const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: isSaving ? null : _submit,
